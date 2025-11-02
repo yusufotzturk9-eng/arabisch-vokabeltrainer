@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Arabisch-Vokabeltrainer Pro</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri&family=Poppins:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f8fafb;
+    --accent: #008080;
+    --light: #e0f7fa;
+    --text: #222;
+    --card: #fff;
+  }
+
+  body {
+    font-family: 'Poppins', sans-serif;
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  header {
+    background: linear-gradient(90deg, var(--accent), #00a3a3);
+    color: white;
+    padding: 15px 25px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+
+  h1 {
+    margin: 0;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+
+  #settings {
+    cursor: pointer;
+    font-size: 1.5em;
+  }
+
+  main {
+    padding: 20px;
+    max-width: 1000px;
+    margin: auto;
+  }
+
+  nav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  nav button {
+    flex: 1;
+    padding: 10px 15px;
+    border: none;
+    background: var(--light);
+    color: var(--accent);
+    font-weight: 600;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  nav button:hover {
+    background: var(--accent);
+    color: white;
+  }
+
+  section {
+    display: none;
+    margin-top: 20px;
+    animation: fadeIn 0.4s ease-in-out;
+  }
+
+  section.active { display: block; }
+
+  @keyframes fadeIn {
+    from {opacity: 0; transform: translateY(10px);}
+    to {opacity: 1; transform: translateY(0);}
+  }
+
+  .card {
+    background: var(--card);
+    border-radius: 10px;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+    padding: 15px;
+    margin-bottom: 15px;
+    transition: 0.3s;
+  }
+
+  .card:hover { box-shadow: 0 4px 12px rgba(0,0,0,0.15); }
+
+  .vocab-item {
+    display: inline-block;
+    margin: 6px;
+    padding: 10px 15px;
+    border-radius: 8px;
+    background: var(--card);
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  .vocab-item:hover {
+    background: var(--light);
+    transform: scale(1.05);
+  }
+
+  input, button {
+    font-family: inherit;
+    font-size: 1em;
+  }
+
+  input[type="text"] {
+    padding: 8px 10px;
+    border-radius: 6px;
+    border: 1px solid #ccc;
+    margin: 5px;
+  }
+
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 8px 12px;
+    cursor: pointer;
+    transition: 0.3s;
+  }
+
+  button:hover {
+    background: #00a3a3;
+  }
+
+  #gameArea button {
+    margin: 5px;
+  }
+
+  #colorPicker { display: none; }
+
+  #progress p {
+    font-weight: 600;
+    font-size: 1.2em;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🕌 Arabisch-Vokabeltrainer Pro</h1>
+  <div>
+    <span id="settings">⚙️</span>
+    <input type="color" id="colorPicker">
+  </div>
+</header>
+
+<main>
+  <nav>
+    <button data-section="vocab">📘 Vokabeln</button>
+    <button data-section="games">🎮 Spiele</button>
+    <button data-section="progress">📊 Fortschritt</button>
+  </nav>
+
+  <!-- === VOKABELN === -->
+  <section id="vocab" class="active">
+    <div class="card">
+      <h2>📖 Vokabelliste</h2>
+      <input type="text" id="search" placeholder="Vokabel suchen...">
+      <div id="vocabList"></div>
+      <form id="addForm">
+        <input type="text" id="arabic" placeholder="Arabisch" required>
+        <input type="text" id="german" placeholder="Deutsch" required>
+        <button type="submit">➕ Hinzufügen</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- === SPIELE === -->
+  <section id="games">
+    <div class="card">
+      <h2>🎯 Mini-Spiele</h2>
+      <div id="gamesList"></div>
+      <div id="gameArea"></div>
+    </div>
+  </section>
+
+  <!-- === FORTSCHRITT === -->
+  <section id="progress">
+    <div class="card">
+      <h2>📊 Fortschritt</h2>
+      <p id="stats"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+let vocabList = JSON.parse(localStorage.getItem('vocabList')) || [
+  {arabic:"سلام", german:"Frieden"},
+  {arabic:"بيت", german:"Haus"},
+  {arabic:"ماء", german:"Wasser"}
+];
+let points = JSON.parse(localStorage.getItem('points')) || 0;
+
+function saveData(){
+  localStorage.setItem('vocabList', JSON.stringify(vocabList));
+  localStorage.setItem('points', points);
+}
+
+/* Navigation */
+const sections = document.querySelectorAll('section');
+document.querySelectorAll('nav button').forEach(btn=>{
+  btn.onclick = ()=>{
+    sections.forEach(s=>s.classList.remove('active'));
+    document.getElementById(btn.dataset.section).classList.add('active');
+    if(btn.dataset.section==="progress") updateProgress();
+  };
+});
+
+/* Vokabelanzeige */
+const vocabDiv=document.getElementById('vocabList');
+function renderVocab(filter=""){
+  vocabDiv.innerHTML="";
+  vocabList.filter(v=>
+    v.arabic.includes(filter)||v.german.toLowerCase().includes(filter.toLowerCase())
+  ).forEach((v,i)=>{
+    const el=document.createElement('div');
+    el.className='vocab-item';
+    el.innerHTML=`<b style="font-family:'Amiri',serif;font-size:1.2em;">${v.arabic}</b><br>${v.german} <button onclick="deleteVocab(${i})">🗑️</button>`;
+    el.onclick=()=>speak(v.arabic);
+    vocabDiv.appendChild(el);
+  });
+}
+function deleteVocab(i){
+  vocabList.splice(i,1);
+  saveData(); renderVocab();
+}
+document.getElementById('addForm').onsubmit=e=>{
+  e.preventDefault();
+  const a=document.getElementById('arabic').value.trim();
+  const g=document.getElementById('german').value.trim();
+  if(a&&g){
+    vocabList.push({arabic:a,german:g});
+    saveData(); renderVocab();
+    e.target.reset();
+  }
+};
+document.getElementById('search').oninput=e=>renderVocab(e.target.value);
+renderVocab();
+
+/* TTS */
+function speak(text){
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang="ar-SA";
+  speechSynthesis.speak(u);
+}
+
+/* Farbe */
+document.getElementById('settings').onclick=()=>document.getElementById('colorPicker').click();
+document.getElementById('colorPicker').oninput=e=>{
+  document.documentElement.style.setProperty('--accent', e.target.value);
+};
+
+/* Spiele */
+const gamesList=document.getElementById('gamesList');
+const gameArea=document.getElementById('gameArea');
+const games=[
+  {name:"Übersetzung erraten", func:game1},
+  {name:"Arabisch → Deutsch (Schreibübung)", func:game2},
+  {name:"Memory-Spiel", func:game3}
+];
+games.forEach(g=>{
+  const b=document.createElement('button');
+  b.textContent=g.name;
+  b.onclick=g.func;
+  gamesList.appendChild(b);
+});
+
+/* Spiel 1 */
+function game1(){
+  if(vocabList.length<4) return alert("Bitte mehr Vokabeln hinzufügen!");
+  gameArea.innerHTML="<h3>Übersetzung erraten</h3>";
+  const q=vocabList[Math.floor(Math.random()*vocabList.length)];
+  const opts=shuffle([...vocabList]).slice(0,4);
+  if(!opts.includes(q)) opts[Math.floor(Math.random()*4)]=q;
+  const p=document.createElement('p');
+  p.textContent=`Was bedeutet: ${q.arabic}?`;
+  speak(q.arabic);
+  gameArea.appendChild(p);
+  opts.forEach(o=>{
+    const btn=document.createElement('button');
+    btn.textContent=o.german;
+    btn.onclick=()=>{
+      if(o===q){points++;saveData();btn.style.background="lightgreen";setTimeout(game1,700);}
+      else btn.style.background="salmon";
+    };
+    gameArea.appendChild(btn);
+  });
+}
+
+/* Spiel 2 */
+function game2(){
+  if(vocabList.length<1)return alert("Keine Vokabeln!");
+  gameArea.innerHTML="<h3>Schreibübung: Arabisch → Deutsch</h3>";
+  const v=vocabList[Math.floor(Math.random()*vocabList.length)];
+  speak(v.arabic);
+  const p=document.createElement('p');
+  p.textContent=`Was bedeutet „${v.arabic}“?`;
+  const input=document.createElement('input');
+  const btn=document.createElement('button');
+  btn.textContent="Prüfen";
+  btn.onclick=()=>{
+    if(input.value.trim().toLowerCase()===v.german.toLowerCase()){
+      points++;saveData();alert("✅ Richtig!");game2();
+    }else alert(`❌ Falsch. Richtig war: ${v.german}`);
+  };
+  gameArea.append(p,input,btn);
+}
+
+/* Spiel 3 */
+function game3(){
+  if(vocabList.length<3)return alert("Bitte mehr Vokabeln hinzufügen!");
+  gameArea.innerHTML="<h3>Memory-Spiel</h3><p>Finde arabisch-deutsch Paare!</p>";
+  const cards=[];
+  vocabList.forEach(v=>{
+    cards.push({text:v.arabic,pair:v.german});
+    cards.push({text:v.german,pair:v.arabic});
+  });
+  const shuffled=shuffle(cards);
+  const board=document.createElement('div');
+  board.style.display="flex";board.style.flexWrap="wrap";board.style.maxWidth="400px";
+  let opened=[];
+  shuffled.forEach(c=>{
+    const b=document.createElement('button');
+    b.textContent="❓";
+    b.style.width="90px";b.style.height="60px";b.style.margin="5px";
+    b.onclick=()=>{
+      if(opened.length<2&&!b.disabled){
+        b.textContent=c.text;opened.push({btn:b,card:c});
+        if(opened.length===2){
+          setTimeout(()=>{
+            if(opened[0].card.pair===opened[1].card.text){
+              opened.forEach(x=>x.btn.disabled=true);
+              points++;saveData();
+            }else opened.forEach(x=>x.btn.textContent="❓");
+            opened=[];
+          },800);
+        }
+      }
+    };
+    board.appendChild(b);
+  });
+  gameArea.appendChild(board);
+}
+
+/* Utils */
+function shuffle(a){return a.sort(()=>Math.random()-0.5);}
+
+/* Fortschritt */
+function updateProgress(){
+  document.getElementById('stats').textContent=`Du hast ${points} Punkte gesammelt 🎯`;
+}
+</script>
+</body>
+</html>
